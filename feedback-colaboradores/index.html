@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feedback de Equipo</title>
+<style>
+  :root {
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --surface-2: #f9fafb;
+    --border: #e5e7eb;
+    --text: #111827;
+    --text-muted: #6b7280;
+    --accent: #4338ca;
+    --accent-hover: #372aa8;
+    --positivo: #15803d;
+    --positivo-bg: #dcfce7;
+    --neutral: #4b5563;
+    --neutral-bg: #e5e7eb;
+    --negativo: #b91c1c;
+    --negativo-bg: #fee2e2;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+    --overlay: rgba(17, 24, 39, 0.55);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111827;
+      --surface: #1f2937;
+      --surface-2: #26313f;
+      --border: #374151;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #818cf8;
+      --accent-hover: #a5b4fc;
+      --positivo: #4ade80;
+      --positivo-bg: #14532d;
+      --neutral: #d1d5db;
+      --neutral-bg: #374151;
+      --negativo: #f87171;
+      --negativo-bg: #7f1d1d;
+      --overlay: rgba(0, 0, 0, 0.65);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .menu-wrapper { position: relative; }
+  .menu-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .menu-btn:hover { background: var(--accent-hover); }
+  .dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    min-width: 220px;
+    overflow: hidden;
+  }
+  .dropdown.hidden { display: none; }
+  .dropdown button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px 14px;
+    background: none;
+    border: none;
+    text-align: left;
+    font-size: 14px;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .dropdown button:hover { background: var(--surface-2); }
+  .app-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
+    color: var(--text-muted);
+  }
+  main {
+    padding: 24px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .grid-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .grid-header h2 { margin: 0; font-size: 18px; }
+  .user-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+    justify-items: stretch;
+  }
+  .user-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: transform .08s ease, box-shadow .08s ease;
+    text-align: left;
+  }
+  .user-card:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.12); }
+  .user-card .card-name {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .card-counts {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .badge.positivo { background: var(--positivo-bg); color: var(--positivo); }
+  .badge.neutral { background: var(--neutral-bg); color: var(--neutral); }
+  .badge.negativo { background: var(--negativo-bg); color: var(--negativo); }
+  .card-last { margin-top: 10px; font-size: 12px; color: var(--text-muted); }
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-muted);
+  }
+  .empty-state button {
+    margin-top: 14px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  /* Modal */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--overlay);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 20px;
+  }
+  .overlay.hidden { display: none; }
+  .modal {
+    background: var(--surface);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+  }
+  .modal.wide { max-width: 640px; }
+  .modal-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 1;
+  }
+  .modal-header .user-name-display {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 700;
+    flex-wrap: wrap;
+  }
+  .modal-header input.edit-input {
+    font-size: 15px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    width: 130px;
+  }
+  .icon-btn {
+    background: none;
+    border: none;
+    font-size: 17px;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 6px;
+    line-height: 1;
+    color: var(--text-muted);
+  }
+  .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+  .modal-body { padding: 20px; }
+  .modal-body h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--text-muted);
+    margin: 0 0 10px;
+  }
+  section + section { margin-top: 26px; }
+  textarea {
+    width: 100%;
+    min-height: 70px;
+    resize: vertical;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .score-buttons {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .score-buttons button {
+    flex: 1;
+    min-width: 100px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .score-buttons button[data-score="positivo"]:hover { background: var(--positivo-bg); color: var(--positivo); border-color: var(--positivo); }
+  .score-buttons button[data-score="neutral"]:hover { background: var(--neutral-bg); color: var(--neutral); border-color: var(--neutral); }
+  .score-buttons button[data-score="negativo"]:hover { background: var(--negativo-bg); color: var(--negativo); border-color: var(--negativo); }
+  .filter-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .filter-row label {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .filter-row input {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+  }
+  .filter-row button {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 7px 12px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .historial-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    background: var(--surface-2);
+  }
+  .historial-item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .historial-item-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .historial-item p { margin: 0; font-size: 14px; white-space: pre-wrap; }
+  .historial-empty { color: var(--text-muted); font-size: 13px; padding: 10px 0; }
+
+  .form-grid { display: flex; flex-direction: column; gap: 12px; }
+  .form-grid label { font-size: 13px; font-weight: 600; display: flex; flex-direction: column; gap: 6px; }
+  .form-grid input[type="text"], .form-grid input[type="date"], .form-grid select {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+  }
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 16px;
+  }
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .btn.danger { background: var(--negativo-bg); color: var(--negativo); }
+
+  #exportPreview {
+    width: 100%;
+    min-height: 220px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text);
+    color: var(--bg);
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="menu-wrapper">
+    <button class="menu-btn" id="menuBtn">&#9776; Men&uacute;</button>
+    <div class="dropdown hidden" id="dropdownMenu">
+      <button data-action="new-user">&#10133; Nuevo colaborador</button>
+      <button data-action="export">&#128228; Exportar resumen</button>
+    </div>
+  </div>
+  <h2 class="app-title">Feedback de Equipo &mdash; anotaciones r&aacute;pidas de seguimiento</h2>
+</header>
+
+<main>
+  <div class="grid-header">
+    <h2>Colaboradores</h2>
+  </div>
+  <div class="user-grid" id="userGrid"></div>
+</main>
+
+<!-- Modal: usuario (detalle / registro / historial) -->
+<div class="overlay hidden" id="userModalOverlay">
+  <div class="modal wide">
+    <div class="modal-header">
+      <div class="user-name-display">
+        <span id="displayName"></span>
+        <input type="text" class="edit-input hidden" id="editNombre" placeholder="Nombre">
+        <input type="text" class="edit-input hidden" id="editApellido" placeholder="Apellido">
+        <button class="icon-btn" id="editUserBtn" title="Editar nombre">&#9998;&#65039;</button>
+        <button class="icon-btn hidden" id="saveUserBtn" title="Guardar">&#128190;</button>
+      </div>
+      <button class="icon-btn" id="deleteUserBtn" title="Eliminar colaborador">&#128465;&#65039;</button>
+      <button class="icon-btn" id="closeUserModalBtn" title="Cerrar">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <section>
+        <h3>Registrar feedback</h3>
+        <textarea id="feedbackText" placeholder="Escribe una anotaci&oacute;n r&aacute;pida..."></textarea>
+        <div class="score-buttons">
+          <button data-score="positivo">&#128578; Positivo</button>
+          <button data-score="neutral">&#128528; Neutral</button>
+          <button data-score="negativo">&#128577; Negativo</button>
+        </div>
+      </section>
+      <section>
+        <h3>Historial</h3>
+        <div class="filter-row">
+          <label>Desde <input type="date" id="filterFrom"></label>
+          <label>Hasta <input type="date" id="filterTo"></label>
+          <button id="clearFilterBtn">Limpiar filtro</button>
+        </div>
+        <div id="historialList"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: nuevo colaborador -->
+<div class="overlay hidden" id="newUserModalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="user-name-display">Nuevo colaborador</div>
+      <button class="icon-btn" id="closeNewUserModalBtn" title="Cerrar">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <label>Nombre <input type="text" id="newNombre" placeholder="Nombre"></label>
+        <label>Apellido <input type="text" id="newApellido" placeholder="Apellido"></label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn ghost" id="cancelNewUserBtn">Cancelar</button>
+        <button class="btn primary" id="saveNewUserBtn">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: exportar resumen -->
+<div class="overlay hidden" id="exportModalOverlay">
+  <div class="modal wide">
+    <div class="modal-header">
+      <div class="user-name-display">Exportar resumen</div>
+      <button class="icon-btn" id="closeExportModalBtn" title="Cerrar">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <div class="filter-row">
+        <label>Desde <input type="date" id="exportFrom"></label>
+        <label>Hasta <input type="date" id="exportTo"></label>
+        <label>Colaborador
+          <select id="exportUser"><option value="all">Todos</option></select>
+        </label>
+        <button class="btn primary" id="generateExportBtn">Generar</button>
+      </div>
+      <h3>Vista previa (formato listo para pegar a una IA)</h3>
+      <textarea id="exportPreview" readonly placeholder="Genera el resumen para ver la vista previa aqu&iacute;..."></textarea>
+      <div class="modal-footer">
+        <button class="btn ghost" id="copyExportBtn">Copiar al portapapeles</button>
+        <button class="btn primary" id="downloadExportBtn">Descargar .md</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'equipoFeedbackData_v1';
+  var state = { users: [], feedbacks: [] };
+  var currentUserId = null;
+
+  function uid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) state = JSON.parse(raw);
+      if (!state.users) state.users = [];
+      if (!state.feedbacks) state.feedbacks = [];
+    } catch (e) {
+      console.error('No se pudo cargar la información guardada', e);
+      state = { users: [], feedbacks: [] };
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      showToast('No se pudo guardar: almacenamiento no disponible');
+      console.error(e);
+    }
+  }
+
+  function showToast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+
+  function todayISO() {
+    var d = new Date();
+    return d.toISOString().slice(0, 10);
+  }
+
+  function fmtDate(iso) {
+    var parts = iso.split('-');
+    return parts[2] + '/' + parts[1] + '/' + parts[0];
+  }
+
+  function scoreLabel(score) {
+    return score === 'positivo' ? 'Positivo' : score === 'negativo' ? 'Negativo' : 'Neutral';
+  }
+
+  function scoreEmoji(score) {
+    return score === 'positivo' ? '🙂' : score === 'negativo' ? '🙁' : '😐';
+  }
+
+  function userFeedbacks(userId) {
+    return state.feedbacks
+      .filter(function (f) { return f.userId === userId; })
+      .sort(function (a, b) { return b.fecha.localeCompare(a.fecha) || b.createdAt - a.createdAt; });
+  }
+
+  function userCounts(userId) {
+    var c = { positivo: 0, neutral: 0, negativo: 0 };
+    userFeedbacks(userId).forEach(function (f) { c[f.score]++; });
+    return c;
+  }
+
+  // ---------- Render: grid de colaboradores ----------
+  function renderGrid() {
+    var grid = document.getElementById('userGrid');
+    grid.innerHTML = '';
+    if (state.users.length === 0) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">' +
+        '<p>Todavía no hay colaboradores registrados.</p>' +
+        '<button id="emptyAddBtn">Agregar el primero</button></div>';
+      document.getElementById('emptyAddBtn').addEventListener('click', openNewUserModal);
+      return;
+    }
+    state.users
+      .slice()
+      .sort(function (a, b) { return a.nombre.localeCompare(b.nombre); })
+      .forEach(function (u) {
+        var counts = userCounts(u.id);
+        var list = userFeedbacks(u.id);
+        var card = document.createElement('button');
+        card.className = 'user-card';
+        card.type = 'button';
+        card.innerHTML =
+          '<div class="card-name">' + escapeHtml(u.nombre) + ' ' + escapeHtml(u.apellido) + '</div>' +
+          '<div class="card-counts">' +
+            '<span class="badge positivo">' + scoreEmoji('positivo') + ' ' + counts.positivo + '</span>' +
+            '<span class="badge neutral">' + scoreEmoji('neutral') + ' ' + counts.neutral + '</span>' +
+            '<span class="badge negativo">' + scoreEmoji('negativo') + ' ' + counts.negativo + '</span>' +
+          '</div>' +
+          '<div class="card-last">' + (list.length ? 'Última: ' + fmtDate(list[0].fecha) : 'Sin registros aún') + '</div>';
+        card.addEventListener('click', function () { openUserModal(u.id); });
+        grid.appendChild(card);
+      });
+  }
+
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str == null ? '' : String(str);
+    return div.innerHTML;
+  }
+
+  // ---------- Modal: usuario ----------
+  function openUserModal(userId) {
+    currentUserId = userId;
+    var user = state.users.find(function (u) { return u.id === userId; });
+    if (!user) return;
+    document.getElementById('displayName').textContent = user.nombre + ' ' + user.apellido;
+    document.getElementById('displayName').classList.remove('hidden');
+    document.getElementById('editNombre').classList.add('hidden');
+    document.getElementById('editApellido').classList.add('hidden');
+    document.getElementById('editUserBtn').classList.remove('hidden');
+    document.getElementById('saveUserBtn').classList.add('hidden');
+    document.getElementById('feedbackText').value = '';
+    document.getElementById('filterFrom').value = '';
+    document.getElementById('filterTo').value = '';
+    renderHistorial();
+    document.getElementById('userModalOverlay').classList.remove('hidden');
+  }
+
+  function closeUserModal() {
+    document.getElementById('userModalOverlay').classList.add('hidden');
+    currentUserId = null;
+  }
+
+  function renderHistorial() {
+    var from = document.getElementById('filterFrom').value;
+    var to = document.getElementById('filterTo').value;
+    var list = userFeedbacks(currentUserId).filter(function (f) {
+      if (from && f.fecha < from) return false;
+      if (to && f.fecha > to) return false;
+      return true;
+    });
+    var container = document.getElementById('historialList');
+    if (list.length === 0) {
+      container.innerHTML = '<div class="historial-empty">No hay registros para el filtro seleccionado.</div>';
+      return;
+    }
+    container.innerHTML = '';
+    list.forEach(function (f) {
+      var item = document.createElement('div');
+      item.className = 'historial-item';
+      item.innerHTML =
+        '<div class="historial-item-head">' +
+          '<span class="historial-item-meta">' +
+            '<span class="badge ' + f.score + '">' + scoreEmoji(f.score) + ' ' + scoreLabel(f.score) + '</span>' +
+            '<span>' + fmtDate(f.fecha) + '</span>' +
+          '</span>' +
+          '<button class="icon-btn" data-del="' + f.id + '" title="Eliminar registro">&#128465;&#65039;</button>' +
+        '</div>' +
+        '<p>' + escapeHtml(f.texto) + '</p>';
+      container.appendChild(item);
+    });
+    container.querySelectorAll('[data-del]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (confirm('¿Eliminar este registro de feedback?')) {
+          state.feedbacks = state.feedbacks.filter(function (f) { return f.id !== btn.getAttribute('data-del'); });
+          save();
+          renderHistorial();
+          renderGrid();
+        }
+      });
+    });
+  }
+
+  function registerFeedback(score) {
+    var text = document.getElementById('feedbackText').value.trim();
+    if (!text) { showToast('Escribe un mensaje antes de guardar'); return; }
+    state.feedbacks.push({
+      id: uid(),
+      userId: currentUserId,
+      score: score,
+      texto: text,
+      fecha: todayISO(),
+      createdAt: Date.now()
+    });
+    save();
+    document.getElementById('feedbackText').value = '';
+    renderHistorial();
+    renderGrid();
+    showToast('Feedback registrado');
+  }
+
+  function startEditUser() {
+    var user = state.users.find(function (u) { return u.id === currentUserId; });
+    document.getElementById('displayName').classList.add('hidden');
+    document.getElementById('editUserBtn').classList.add('hidden');
+    var eN = document.getElementById('editNombre');
+    var eA = document.getElementById('editApellido');
+    eN.value = user.nombre;
+    eA.value = user.apellido;
+    eN.classList.remove('hidden');
+    eA.classList.remove('hidden');
+    document.getElementById('saveUserBtn').classList.remove('hidden');
+    eN.focus();
+  }
+
+  function saveEditUser() {
+    var user = state.users.find(function (u) { return u.id === currentUserId; });
+    var nombre = document.getElementById('editNombre').value.trim();
+    var apellido = document.getElementById('editApellido').value.trim();
+    if (!nombre || !apellido) { showToast('Nombre y apellido son obligatorios'); return; }
+    user.nombre = nombre;
+    user.apellido = apellido;
+    save();
+    openUserModal(currentUserId);
+    renderGrid();
+    showToast('Colaborador actualizado');
+  }
+
+  function deleteCurrentUser() {
+    var user = state.users.find(function (u) { return u.id === currentUserId; });
+    if (!confirm('¿Eliminar a ' + user.nombre + ' ' + user.apellido + ' y todo su historial de feedback? Esta acción no se puede deshacer.')) return;
+    state.users = state.users.filter(function (u) { return u.id !== currentUserId; });
+    state.feedbacks = state.feedbacks.filter(function (f) { return f.userId !== currentUserId; });
+    save();
+    closeUserModal();
+    renderGrid();
+    showToast('Colaborador eliminado');
+  }
+
+  // ---------- Modal: nuevo colaborador ----------
+  function openNewUserModal() {
+    document.getElementById('newNombre').value = '';
+    document.getElementById('newApellido').value = '';
+    document.getElementById('newUserModalOverlay').classList.remove('hidden');
+    document.getElementById('newNombre').focus();
+  }
+  function closeNewUserModal() {
+    document.getElementById('newUserModalOverlay').classList.add('hidden');
+  }
+  function saveNewUser() {
+    var nombre = document.getElementById('newNombre').value.trim();
+    var apellido = document.getElementById('newApellido').value.trim();
+    if (!nombre || !apellido) { showToast('Nombre y apellido son obligatorios'); return; }
+    state.users.push({ id: uid(), nombre: nombre, apellido: apellido, createdAt: Date.now() });
+    save();
+    closeNewUserModal();
+    renderGrid();
+    showToast('Colaborador creado');
+  }
+
+  // ---------- Modal: exportar resumen ----------
+  function openExportModal() {
+    var sel = document.getElementById('exportUser');
+    sel.innerHTML = '<option value="all">Todos</option>';
+    state.users
+      .slice()
+      .sort(function (a, b) { return a.nombre.localeCompare(b.nombre); })
+      .forEach(function (u) {
+        var opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = u.nombre + ' ' + u.apellido;
+        sel.appendChild(opt);
+      });
+    document.getElementById('exportFrom').value = '';
+    document.getElementById('exportTo').value = '';
+    document.getElementById('exportPreview').value = '';
+    document.getElementById('exportModalOverlay').classList.remove('hidden');
+  }
+  function closeExportModal() {
+    document.getElementById('exportModalOverlay').classList.add('hidden');
+  }
+
+  function buildExportText() {
+    var from = document.getElementById('exportFrom').value;
+    var to = document.getElementById('exportTo').value;
+    var userFilter = document.getElementById('exportUser').value;
+
+    var users = state.users.filter(function (u) { return userFilter === 'all' || u.id === userFilter; });
+    var rangeLabel = (from ? fmtDate(from) : 'inicio') + ' a ' + (to ? fmtDate(to) : 'hoy');
+
+    var lines = [];
+    lines.push('# Resumen de feedback (' + rangeLabel + ')');
+    lines.push('');
+    lines.push('Generado el ' + fmtDate(todayISO()) + '. Este documento resume anotaciones informales de un líder ' +
+      'sobre sus colaboradores. Úselo para elaborar un informe de devolución (feedback) por colaborador, ' +
+      'destacando fortalezas, áreas de mejora, patrones recurrentes y recomendaciones concretas.');
+    lines.push('');
+
+    var any = false;
+    users
+      .slice()
+      .sort(function (a, b) { return a.nombre.localeCompare(b.nombre); })
+      .forEach(function (u) {
+        var entries = userFeedbacks(u.id).filter(function (f) {
+          if (from && f.fecha < from) return false;
+          if (to && f.fecha > to) return false;
+          return true;
+        }).sort(function (a, b) { return a.fecha.localeCompare(b.fecha); });
+
+        if (entries.length === 0) return;
+        any = true;
+        var c = { positivo: 0, neutral: 0, negativo: 0 };
+        entries.forEach(function (e) { c[e.score]++; });
+
+        lines.push('## ' + u.nombre + ' ' + u.apellido);
+        lines.push('Total: ' + entries.length + ' registros — Positivos: ' + c.positivo +
+          ', Neutrales: ' + c.neutral + ', Negativos: ' + c.negativo);
+        lines.push('');
+        entries.forEach(function (e) {
+          lines.push('- [' + fmtDate(e.fecha) + '] (' + scoreLabel(e.score) + ') ' + e.texto);
+        });
+        lines.push('');
+      });
+
+    if (!any) lines.push('_No hay registros de feedback en el rango seleccionado._');
+
+    return lines.join('\n');
+  }
+
+  function generateExport() {
+    document.getElementById('exportPreview').value = buildExportText();
+  }
+
+  function downloadExport() {
+    var text = document.getElementById('exportPreview').value || buildExportText();
+    var blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'resumen-feedback-' + todayISO() + '.md';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function copyExport() {
+    var text = document.getElementById('exportPreview').value || buildExportText();
+    document.getElementById('exportPreview').value = text;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        showToast('Copiado al portapapeles');
+      }, function () {
+        showToast('No se pudo copiar automáticamente, selecciona y copia manualmente');
+      });
+    } else {
+      var el = document.getElementById('exportPreview');
+      el.select();
+      document.execCommand('copy');
+      showToast('Copiado al portapapeles');
+    }
+  }
+
+  // ---------- Eventos ----------
+  document.getElementById('menuBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    document.getElementById('dropdownMenu').classList.toggle('hidden');
+  });
+  document.addEventListener('click', function () {
+    document.getElementById('dropdownMenu').classList.add('hidden');
+  });
+  document.getElementById('dropdownMenu').addEventListener('click', function (e) {
+    var action = e.target.getAttribute('data-action');
+    if (action === 'new-user') openNewUserModal();
+    if (action === 'export') openExportModal();
+  });
+
+  document.getElementById('closeUserModalBtn').addEventListener('click', closeUserModal);
+  document.getElementById('editUserBtn').addEventListener('click', startEditUser);
+  document.getElementById('saveUserBtn').addEventListener('click', saveEditUser);
+  document.getElementById('deleteUserBtn').addEventListener('click', deleteCurrentUser);
+  document.querySelectorAll('.score-buttons button').forEach(function (btn) {
+    btn.addEventListener('click', function () { registerFeedback(btn.getAttribute('data-score')); });
+  });
+  document.getElementById('filterFrom').addEventListener('change', renderHistorial);
+  document.getElementById('filterTo').addEventListener('change', renderHistorial);
+  document.getElementById('clearFilterBtn').addEventListener('click', function () {
+    document.getElementById('filterFrom').value = '';
+    document.getElementById('filterTo').value = '';
+    renderHistorial();
+  });
+
+  document.getElementById('closeNewUserModalBtn').addEventListener('click', closeNewUserModal);
+  document.getElementById('cancelNewUserBtn').addEventListener('click', closeNewUserModal);
+  document.getElementById('saveNewUserBtn').addEventListener('click', saveNewUser);
+
+  document.getElementById('closeExportModalBtn').addEventListener('click', closeExportModal);
+  document.getElementById('generateExportBtn').addEventListener('click', generateExport);
+  document.getElementById('downloadExportBtn').addEventListener('click', downloadExport);
+  document.getElementById('copyExportBtn').addEventListener('click', copyExport);
+
+  [document.getElementById('userModalOverlay'),
+   document.getElementById('newUserModalOverlay'),
+   document.getElementById('exportModalOverlay')].forEach(function (overlay) {
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) overlay.classList.add('hidden');
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      document.getElementById('userModalOverlay').classList.add('hidden');
+      document.getElementById('newUserModalOverlay').classList.add('hidden');
+      document.getElementById('exportModalOverlay').classList.add('hidden');
+      document.getElementById('dropdownMenu').classList.add('hidden');
+    }
+  });
+
+  load();
+  renderGrid();
+})();
+</script>
+</body>
+</html>
