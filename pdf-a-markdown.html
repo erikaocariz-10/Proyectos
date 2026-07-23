@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Convertidor PDF a Markdown</title>
+
+<!-- ==========================================================
+     LIBRERÍAS EXTERNAS (CDN)
+     - Tailwind CSS: para los estilos de la interfaz
+     - PDF.js: para leer y extraer el texto de los archivos PDF
+     - Lucide Icons: librería simple de iconos SVG
+=========================================================== -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+
+<style>
+  /* Animación simple para la barra de progreso */
+  @keyframes progreso-shine {
+    0% { background-position: -200px 0; }
+    100% { background-position: 200px 0; }
+  }
+  .barra-animada {
+    background-image: linear-gradient(90deg, rgba(255,255,255,0.15) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.15) 75%, transparent 75%, transparent);
+    background-size: 40px 40px;
+    animation: progreso-shine 1s linear infinite;
+  }
+  /* Scroll bonito para la vista previa */
+  .zona-scroll::-webkit-scrollbar { width: 8px; }
+  .zona-scroll::-webkit-scrollbar-thumb { background-color: #a5b4fc; border-radius: 9999px; }
+  .zona-scroll::-webkit-scrollbar-track { background-color: #eef2ff; }
+</style>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-blue-50 text-slate-800">
+
+  <!-- ==========================================================
+       ENCABEZADO
+  =========================================================== -->
+  <header class="bg-indigo-600 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-5 flex items-center gap-3">
+      <i data-lucide="file-text" class="w-8 h-8"></i>
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold">Convertidor PDF a Markdown</h1>
+        <p class="text-indigo-100 text-sm">Extrae el texto de tu PDF y conviértelo a Markdown, todo en tu navegador</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-8 space-y-6">
+
+    <!-- ==========================================================
+         ZONA DE CARGA DE ARCHIVO (drag & drop / click)
+    =========================================================== -->
+    <section id="zona-carga"
+      class="bg-white border-2 border-dashed border-indigo-300 rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition hover:border-indigo-500 hover:bg-indigo-50 shadow-sm">
+      <input type="file" id="input-pdf" accept="application/pdf" class="hidden">
+      <div class="flex flex-col items-center gap-3">
+        <i data-lucide="upload-cloud" class="w-12 h-12 text-indigo-500"></i>
+        <p class="text-lg font-semibold text-slate-700">Haz clic aquí o arrastra tu archivo PDF</p>
+        <p class="text-sm text-slate-400">Soporta archivos grandes · Todo el procesamiento ocurre en tu navegador</p>
+      </div>
+      <p id="nombre-archivo" class="mt-4 text-indigo-600 font-medium hidden"></p>
+    </section>
+
+    <!-- ==========================================================
+         BARRA DE PROGRESO
+    =========================================================== -->
+    <section id="zona-progreso" class="hidden bg-white rounded-2xl shadow-sm p-5">
+      <div class="flex items-center justify-between mb-2">
+        <span id="texto-progreso" class="text-sm font-medium text-slate-600">Procesando...</span>
+        <span id="porcentaje-progreso" class="text-sm font-semibold text-indigo-600">0%</span>
+      </div>
+      <div class="w-full bg-indigo-100 rounded-full h-3 overflow-hidden">
+        <div id="barra-progreso" class="barra-animada bg-indigo-500 h-3 rounded-full transition-all duration-200" style="width:0%"></div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         MENSAJE DE ERROR
+    =========================================================== -->
+    <div id="zona-error" class="hidden bg-red-50 border border-red-300 text-red-700 rounded-xl p-4 flex items-start gap-3">
+      <i data-lucide="alert-triangle" class="w-5 h-5 mt-0.5 shrink-0"></i>
+      <p id="texto-error" class="text-sm"></p>
+    </div>
+
+    <!-- ==========================================================
+         RESULTADO: VISTA PREVIA DEL MARKDOWN
+    =========================================================== -->
+    <section id="zona-resultado" class="hidden bg-white rounded-2xl shadow-sm overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="file-check-2" class="w-5 h-5 text-indigo-600"></i>
+          <h2 class="font-semibold text-slate-700">Vista previa del Markdown</h2>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-copiar"
+            class="flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-medium px-4 py-2 rounded-lg transition">
+            <i data-lucide="copy" class="w-4 h-4"></i> Copiar
+          </button>
+          <button id="btn-descargar"
+            class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+            <i data-lucide="download" class="w-4 h-4"></i> Descargar .md
+          </button>
+        </div>
+      </div>
+      <!-- Textarea editable con el markdown en bruto -->
+      <textarea id="salida-markdown"
+        class="zona-scroll w-full h-96 p-5 font-mono text-sm text-slate-700 resize-none focus:outline-none"
+        spellcheck="false"></textarea>
+    </section>
+
+  </main>
+
+  <footer class="text-center text-xs text-slate-400 py-6">
+    Procesamiento 100% local · Tu PDF nunca se sube a ningún servidor
+  </footer>
+
+<script>
+/* ==============================================================
+   CONFIGURACIÓN INICIAL
+============================================================== */
+
+// Le decimos a PDF.js dónde encontrar su "worker" (un script que
+// procesa el PDF en segundo plano sin bloquear la página)
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// Dibujamos los iconos de Lucide en la página
+lucide.createIcons();
+
+/* ==============================================================
+   REFERENCIAS A ELEMENTOS DEL DOM
+============================================================== */
+const zonaCarga      = document.getElementById('zona-carga');
+const inputPdf        = document.getElementById('input-pdf');
+const nombreArchivo    = document.getElementById('nombre-archivo');
+
+const zonaProgreso    = document.getElementById('zona-progreso');
+const barraProgreso    = document.getElementById('barra-progreso');
+const textoProgreso    = document.getElementById('texto-progreso');
+const porcentajeProgreso = document.getElementById('porcentaje-progreso');
+
+const zonaError       = document.getElementById('zona-error');
+const textoError      = document.getElementById('texto-error');
+
+const zonaResultado   = document.getElementById('zona-resultado');
+const salidaMarkdown   = document.getElementById('salida-markdown');
+const btnCopiar       = document.getElementById('btn-copiar');
+const btnDescargar     = document.getElementById('btn-descargar');
+
+let nombreBaseArchivo = 'documento'; // se usa luego para nombrar el .md descargado
+
+/* ==============================================================
+   EVENTOS DE CARGA DE ARCHIVO (click y arrastrar-soltar)
+============================================================== */
+
+// Al hacer clic en la zona de carga, abrimos el selector de archivos
+zonaCarga.addEventListener('click', () => inputPdf.click());
+
+// Al elegir un archivo desde el selector
+inputPdf.addEventListener('change', (evento) => {
+  const archivo = evento.target.files[0];
+  if (archivo) manejarArchivoSeleccionado(archivo);
+});
+
+// Efecto visual al arrastrar un archivo sobre la zona
+zonaCarga.addEventListener('dragover', (evento) => {
+  evento.preventDefault();
+  zonaCarga.classList.add('border-indigo-500', 'bg-indigo-50');
+});
+
+zonaCarga.addEventListener('dragleave', () => {
+  zonaCarga.classList.remove('border-indigo-500', 'bg-indigo-50');
+});
+
+// Al soltar el archivo sobre la zona de carga
+zonaCarga.addEventListener('drop', (evento) => {
+  evento.preventDefault();
+  zonaCarga.classList.remove('border-indigo-500', 'bg-indigo-50');
+  const archivo = evento.dataTransfer.files[0];
+  if (archivo) manejarArchivoSeleccionado(archivo);
+});
+
+/* ==============================================================
+   FUNCIÓN: manejarArchivoSeleccionado
+   Valida que el archivo sea un PDF y comienza la conversión
+============================================================== */
+function manejarArchivoSeleccionado(archivo) {
+  ocultarError();
+
+  // Validamos que el archivo sea realmente un PDF
+  const esPdf = archivo.type === 'application/pdf' || archivo.name.toLowerCase().endsWith('.pdf');
+  if (!esPdf) {
+    mostrarError('El archivo seleccionado no es un PDF. Por favor elige un archivo con extensión .pdf');
+    return;
+  }
+
+  nombreBaseArchivo = archivo.name.replace(/\.pdf$/i, '');
+  nombreArchivo.textContent = `Archivo seleccionado: ${archivo.name}`;
+  nombreArchivo.classList.remove('hidden');
+
+  convertirPdfAMarkdown(archivo);
+}
+
+/* ==============================================================
+   FUNCIÓN: convertirPdfAMarkdown
+   Lee el archivo, extrae el texto página por página con PDF.js
+   y lo transforma en Markdown básico
+============================================================== */
+async function convertirPdfAMarkdown(archivo) {
+  try {
+    zonaResultado.classList.add('hidden');
+    mostrarProgreso(0, 'Leyendo archivo...');
+
+    // Leemos el contenido del archivo como un array de bytes
+    const bufferArchivo = await archivo.arrayBuffer();
+
+    // Cargamos el documento PDF con PDF.js
+    const documentoPdf = await pdfjsLib.getDocument({ data: bufferArchivo }).promise;
+    const totalPaginas = documentoPdf.numPages;
+
+    let textoCompleto = [];
+
+    // Recorremos cada página del PDF extrayendo su texto
+    for (let numeroPagina = 1; numeroPagina <= totalPaginas; numeroPagina++) {
+      const pagina = await documentoPdf.getPage(numeroPagina);
+      const contenido = await pagina.getTextContent();
+
+      // Convertimos los fragmentos de texto de la página en líneas de markdown
+      const markdownPagina = convertirPaginaAMarkdown(contenido, numeroPagina);
+      textoCompleto.push(markdownPagina);
+
+      // Actualizamos la barra de progreso según las páginas procesadas
+      const porcentaje = Math.round((numeroPagina / totalPaginas) * 100);
+      mostrarProgreso(porcentaje, `Procesando página ${numeroPagina} de ${totalPaginas}...`);
+
+      // Pequeña pausa para no bloquear la interfaz en archivos grandes
+      await new Promise((resolver) => setTimeout(resolver, 0));
+    }
+
+    const markdownFinal = textoCompleto.join('\n\n');
+
+    mostrarProgreso(100, '¡Conversión completada!');
+    setTimeout(ocultarProgreso, 600);
+
+    mostrarResultado(markdownFinal);
+
+  } catch (error) {
+    ocultarProgreso();
+    console.error(error);
+    mostrarError('Ocurrió un error al procesar el PDF. Verifica que el archivo no esté dañado o protegido con contraseña.');
+  }
+}
+
+/* ==============================================================
+   FUNCIÓN: convertirPaginaAMarkdown
+   Aplica reglas simples para transformar el texto plano de una
+   página en Markdown básico (títulos, párrafos, encabezado de página)
+============================================================== */
+function convertirPaginaAMarkdown(contenido, numeroPagina) {
+  const lineas = [];
+  let alturaFuentePrevia = null;
+  let lineaActual = '';
+
+  contenido.items.forEach((item) => {
+    const texto = item.str;
+    const alturaFuente = Math.round(item.height || 0);
+
+    // Si cambia el tamaño de la fuente o el texto viene vacío,
+    // asumimos que empieza una nueva línea
+    if (item.hasEOL || texto.trim() === '') {
+      lineaActual += texto;
+      lineas.push({ texto: lineaActual.trim(), altura: alturaFuentePrevia || alturaFuente });
+      lineaActual = '';
+    } else {
+      lineaActual += texto;
+    }
+    alturaFuentePrevia = alturaFuente;
+  });
+
+  if (lineaActual.trim() !== '') {
+    lineas.push({ texto: lineaActual.trim(), altura: alturaFuentePrevia });
+  }
+
+  // Calculamos la altura de fuente "normal" (la más común) para
+  // detectar qué líneas son títulos (fuente más grande de lo normal)
+  const alturas = lineas.map((l) => l.altura).filter(Boolean);
+  const alturaComun = moda(alturas) || 12;
+
+  const lineasMarkdown = lineas
+    .filter((l) => l.texto.length > 0)
+    .map((l) => {
+      if (l.altura >= alturaComun * 1.4) {
+        return `## ${l.texto}`;        // fuente notablemente más grande -> título
+      }
+      if (l.altura >= alturaComun * 1.15) {
+        return `### ${l.texto}`;       // un poco más grande -> subtítulo
+      }
+      return l.texto;                  // texto normal -> párrafo
+    });
+
+  const encabezadoPagina = `<!-- Página ${numeroPagina} -->`;
+  return [encabezadoPagina, ...lineasMarkdown].join('\n\n');
+}
+
+/* ==============================================================
+   FUNCIÓN: moda
+   Devuelve el valor que más se repite en un arreglo de números
+   (se usa para adivinar el tamaño de fuente "normal" del documento)
+============================================================== */
+function moda(numeros) {
+  if (numeros.length === 0) return null;
+  const conteos = {};
+  let valorMasFrecuente = numeros[0];
+  let maxRepeticiones = 0;
+
+  numeros.forEach((numero) => {
+    conteos[numero] = (conteos[numero] || 0) + 1;
+    if (conteos[numero] > maxRepeticiones) {
+      maxRepeticiones = conteos[numero];
+      valorMasFrecuente = numero;
+    }
+  });
+
+  return valorMasFrecuente;
+}
+
+/* ==============================================================
+   FUNCIONES DE INTERFAZ: progreso, error y resultado
+============================================================== */
+
+function mostrarProgreso(porcentaje, mensaje) {
+  zonaProgreso.classList.remove('hidden');
+  barraProgreso.style.width = `${porcentaje}%`;
+  porcentajeProgreso.textContent = `${porcentaje}%`;
+  textoProgreso.textContent = mensaje;
+}
+
+function ocultarProgreso() {
+  zonaProgreso.classList.add('hidden');
+  barraProgreso.style.width = '0%';
+}
+
+function mostrarError(mensaje) {
+  textoError.textContent = mensaje;
+  zonaError.classList.remove('hidden');
+}
+
+function ocultarError() {
+  zonaError.classList.add('hidden');
+  textoError.textContent = '';
+}
+
+function mostrarResultado(markdown) {
+  salidaMarkdown.value = markdown;
+  zonaResultado.classList.remove('hidden');
+}
+
+/* ==============================================================
+   BOTÓN: Copiar markdown al portapapeles
+============================================================== */
+btnCopiar.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(salidaMarkdown.value);
+
+    // Feedback visual temporal en el botón
+    const textoOriginal = btnCopiar.innerHTML;
+    btnCopiar.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> ¡Copiado!';
+    lucide.createIcons();
+
+    setTimeout(() => {
+      btnCopiar.innerHTML = textoOriginal;
+      lucide.createIcons();
+    }, 1800);
+
+  } catch (error) {
+    mostrarError('No se pudo copiar al portapapeles. Copia el texto manualmente.');
+  }
+});
+
+/* ==============================================================
+   BOTÓN: Descargar el markdown como archivo .md
+============================================================== */
+btnDescargar.addEventListener('click', () => {
+  const blob = new Blob([salidaMarkdown.value], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+
+  const enlaceDescarga = document.createElement('a');
+  enlaceDescarga.href = url;
+  enlaceDescarga.download = `${nombreBaseArchivo}.md`;
+  document.body.appendChild(enlaceDescarga);
+  enlaceDescarga.click();
+  document.body.removeChild(enlaceDescarga);
+
+  URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>
